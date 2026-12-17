@@ -1,4 +1,29 @@
 from fastapi import FastAPI
+from pydantic import BaseModel, Field, EmailStr
+from app.database import get_connection
+from app.schemas import StudentCreate
+
+def fetch_all_students():
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM students")
+
+    students = cursor.fetchall()
+
+    conn.close()
+
+    return students
+
+class StudentCreate(BaseModel):
+    id: int = Field(gt=0)
+    name: str = Field(min_length=3, max_length=50)
+    age: int = Field(gt=0, lt=100)
+
+class StudentUpdate(BaseModel):
+    name: str = Field(min_length=3, max_length=50)
+    age: int = Field(gt=0, lt=100)
 
 app = FastAPI(
     title = "Student Management API",
@@ -6,11 +31,7 @@ app = FastAPI(
     version = "1.0.0"
 )
 
-students = [
-    {"id":1,"name":"Annu","age":22},
-    {"id":2,"name":"Ram","age":19},
-    {"id":3,"name":"Sita","age":18}
-]
+# students = [{"id":1,"name":"Annu","age":22},{"id":2,"name":"Ram","age":19},{"id":3,"name":"Sita","age":18}]
 
 @app.get("/")
 def home():
@@ -20,7 +41,12 @@ def home():
     }
 @app.get("/students")
 def get_students():
-    return students
+    students = fetch_all_students()
+
+    return {
+         "message": "Students retrieved successfully",
+        "students": students
+    }
 @app.get("/students/{student_id}")
 def get_student(student_id:int):
     for student in students:
@@ -33,37 +59,85 @@ def get_student(student_id:int):
         "message": "Student not found"
     }
 
+
 @app.post("/students")
-def add_students(student:dict):
-    students.append(student)
+def add_student(student: StudentCreate):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "INSERT INTO students (id, name, age) VALUES (?, ?, ?)",
+        (student.id, student.name, student.age)
+    )
+
+    conn.commit()
+    conn.close()
 
     return {
         "message": "Student added successfully!",
-        "student":student
+        "student": student.model_dump()
     }
-@app.put("/students/{student_id}")  #dynamic path parameter
-def update_student(student_id:int,updated_student:dict):  #funct. parameter
-    for student in students:
-        if student["id"] == student_id:
-            student["name"] = updated_student["name"]
-            student["age"] = updated_student["age"]
 
-            return{
-                "message":"Student updated successfully",
-                "student":student
-            }
-    return{"message":"Student not found"}
+
+@app.put("/students/{student_id}")
+def update_student(student_id: int, updated_student: StudentUpdate):
+
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        """
+        UPDATE students
+        SET name = ?, age = ?
+        WHERE id = ?
+        """,
+        (updated_student.name, updated_student.age, student_id)
+    )
+
+    conn.commit()
+
+    if cursor.rowcount == 0:
+        conn.close()
+        return {"message": "Student not found"}
+
+    cursor.execute(
+        "SELECT * FROM students WHERE id = ?",
+        (student_id,)
+    )
+
+    student = cursor.fetchone()
+
+    conn.close()
+
+    return {
+        "message": "Student updated successfully!",
+        "student": student
+    }
+
 
 @app.delete("/students/{student_id}")
-def delete_student(student_id:int):
-    for student in students:
-        if student["id"] == student_id:
-            students.remove(student)
+def delete_student(student_id: int):
 
-            return{
-                "message":"Student deleted successfully",
-                "student" :student
-            }
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "DELETE FROM students WHERE id = ?",
+        (student_id,)
+    )
+
+    conn.commit()
+
+    if cursor.rowcount == 0:
+        conn.close()
+        return {
+            "message": "Student not found"
+        }
+
+    conn.close()
+
     return {
-        "message":"Student not found"
+        "message": "Student deleted successfully!",
+        "student_id": student_id
     }
