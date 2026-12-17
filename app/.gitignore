@@ -1,14 +1,19 @@
-#virtual environment
+@"
+# Virtual environment
 env/
 venv/
+
+# Environment variables and secrets
 .env
+.env.*
 
-#python cache
+# Python cache
 __pycache__/
-*.pyc
+*.py[cod]
 
-#IDE
+# IDE
 .vscode/
 
-#Environment variables
-.env.*
+# Local database
+*.db
+"@ | Set-Content .gitignore

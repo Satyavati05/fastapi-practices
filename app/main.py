@@ -2,6 +2,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel, Field, EmailStr
 from app.database import get_connection
 from app.schemas import StudentCreate
+from app.auth import router as auth_router
 
 def fetch_all_students():
 
@@ -30,6 +31,9 @@ app = FastAPI(
     description = "An api to manage student records",
     version = "1.0.0"
 )
+
+app.include_router(auth_router)
+
 
 # students = [{"id":1,"name":"Annu","age":22},{"id":2,"name":"Ram","age":19},{"id":3,"name":"Sita","age":18}]
 
